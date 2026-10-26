@@ -1,0 +1,23 @@
+{
+  "name": "den",
+  "version": "1.0.0",
+  "description": "Gesture Home: control smart-home devices by pointing at them with a webcam.",
+  "private": true,
+  "scripts": {
+    "dev": ".venv\\Scripts\\python.exe server.py",
+    "dev:desktop": ".venv\\Scripts\\python.exe gesture_home.py",
+    "dev:host": ".venv\\Scripts\\python.exe server.py --host 0.0.0.0",
+    "setup": "python -m venv .venv && .venv\\Scripts\\pip.exe install -r requirements.txt",
+    "install:deps": ".venv\\Scripts\\pip.exe install -r requirements.txt",
+    "test": ".venv\\Scripts\\python.exe -m pytest tests/",
+    "lint": ".venv\\Scripts\\python.exe -m compileall -q actions.py config.py engine.py gesture.py gesture_home.py server.py sources.py"
+  },
+  "keywords": [
+    "gesture",
+    "home-automation",
+    "mediapipe",
+    "opencv"
+  ],
+  "author": "",
+  "license": "MIT"
+}

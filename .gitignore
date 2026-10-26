@@ -1,0 +1,19 @@
+# Python bytecode / test cache
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# MediaPipe / ML model binaries
+*.task
+
+# Virtual environments
+venv/
+.venv/
+
+# Secrets / local credentials (never commit real tokens or keys)
+.env
+.env.*
+*.secret
+secrets/
+config.local.json
+*.local.json

@@ -1,0 +1,88 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gesture Home</title>
+<style>
+:root{--bg:#111418;--card:#1b2027;--bd:#2a313b;--tx:#e6e9ee;--mu:#8b95a5;--ac:#4ea1ff;--ok:#3ecf8e;--er:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--bd)}
+header h1{font-size:16px;margin:0;flex:1}.dot{width:9px;height:9px;border-radius:50%;background:var(--er);display:inline-block;margin-right:6px}.dot.on{background:var(--ok)}
+main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:16px;padding:16px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+.card.aimed{border-color:var(--ok)}h2{font-size:13px;margin:0 0 10px;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
+.video{position:relative;background:#000;border-radius:10px;overflow:hidden}.video img,.video canvas{display:block;width:100%}.video canvas{position:absolute;inset:0;height:100%}
+label{display:block;font-size:12px;color:var(--mu);margin-bottom:8px}
+input,select,textarea{width:100%;margin-top:3px;padding:6px 8px;background:#12161b;border:1px solid var(--bd);border-radius:6px;color:var(--tx);font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hd{display:flex;gap:6px;align-items:center;margin-bottom:8px}.hd b{flex:1;font-size:15px}
+button{background:#262d37;color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
+button:hover{border-color:var(--ac)}button.p{background:var(--ac);color:#06121f;border-color:var(--ac);font-weight:600}button.d{color:var(--er)}button.on{border-color:var(--ok);color:var(--ok)}
+pre{margin:0;max-height:150px;overflow:auto;font-size:12px;color:var(--mu);white-space:pre-wrap}
+.chk{display:flex;gap:8px;align-items:center}.chk input{width:auto;margin:0}
+#toast{position:fixed;bottom:16px;right:16px;background:var(--ok);color:#04150d;padding:8px 14px;border-radius:8px;opacity:0;transition:.2s}#toast.show{opacity:1}
+</style></head><body>
+<header><h1>Gesture Home</h1><span><span class="dot" id="dot"></span><span id="stat">connecting</span></span><button class="p" onclick="save()">Save</button></header>
+<main>
+ <section>
+  <div class="video"><img id="img" src="/stream"><canvas id="cv"></canvas></div>
+  <div class="card" style="margin-top:12px"><h2>Log</h2><pre id="log"></pre></div>
+ </section>
+ <section>
+  <div class="card"><h2>Camera</h2><div id="cam"></div></div>
+  <div class="card"><h2>Tuning</h2><div id="tun" class="row"></div></div>
+  <div class="hd"><b>Devices</b><button onclick="addDev()">+ Add device</button></div>
+  <div id="devs"></div>
+ </section>
+</main><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const BK={ha:["service","entity"],tuya:["id","ip","key","version:n","dp:n","op"],tuya_cloud:["id","region","code","op"],http:["url","method"],cmd:["command"]};
+const PRE={"Webcam":"0","RTSP / CCTV":"rtsp://user:pw@192.168.1.20:554/stream1","MJPEG / ESP32-CAM":"http://192.168.1.30:81/stream","Snapshot URL":"snapshot:http://192.168.1.30/shot.jpg","HLS / RTMP":"http://host/stream.m3u8","Video file":"demo.mp4","Screen":"screen","Pi camera":"picam","GStreamer":"gst:"};
+let cfg,draw=null,toastT;
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1600)}
+function fld(o,k,label,num){const l=document.createElement("label");l.append(label||k);const i=document.createElement("input");i.value=o[k]??"";if(num)i.type="number",i.step="any";
+ i.oninput=()=>{o[k]=num&&i.value!==""?Number(i.value):i.value};l.append(i);return l}
+function sel(o,k,opts,cb){const l=document.createElement("label");l.append(k);const s=document.createElement("select");
+ opts.forEach(x=>s.add(new Option(x,x,0,o[k]===x)));s.onchange=()=>{o[k]=s.value;cb&&cb()};l.append(s);return l}
+function render(){
+ const c=cfg.camera,cam=$("#cam");cam.innerHTML="";
+ const ps=document.createElement("label");ps.append("Preset");const p=document.createElement("select");p.add(new Option("— pick to fill —",""));
+ Object.keys(PRE).forEach(k=>p.add(new Option(k,PRE[k])));p.onchange=async()=>{if(!p.value)return;c.source=p.value;
+  if(["0","screen","picam"].includes(p.value)){await save();render();return}
+  render();const i=document.querySelector("#cam input");i.focus();i.select();toast("Edit the address, then press Apply camera")};ps.append(p);
+ const r=document.createElement("div");r.className="row";r.append(fld(c,"width","Width",1),fld(c,"height","Height",1));
+ const m=document.createElement("label");m.className="chk";const mc=document.createElement("input");mc.type="checkbox";mc.checked=c.mirror!==false;mc.onchange=()=>c.mirror=mc.checked;m.append(mc,"Mirror view");
+ const h=document.createElement("label");h.append("HTTP headers (JSON, for snapshot sources)");const ht=document.createElement("input");ht.value=JSON.stringify(c.headers||{});
+ ht.onchange=()=>{try{c.headers=JSON.parse(ht.value||"{}")}catch{toast("Invalid JSON")}};h.append(ht);
+ cam.append(ps,fld(c,"source","Source"),r,m,h,btn("Apply camera",save,"p"));
+ const t=$("#tun");t.innerHTML="";[["dwell","Hold time (s)"],["cooldown","Cooldown (s)"],["push_ratio","Tap ratio"],["push_window","Tap window (s)"]].forEach(([k,l])=>t.append(fld(cfg.tuning,k,l,1)));
+ const d=$("#devs");d.innerHTML="";
+ Object.entries(cfg.devices).forEach(([n,v])=>{
+  const e=document.createElement("div");e.className="card";e.id="dev-"+n;
+  e.innerHTML=`<div class="hd"><b>${n}</b></div>`;
+  const hd=e.firstChild;
+  const bz=btn(draw===n?"Drawing…":(v.zone?"Redraw zone":"Draw zone"),()=>{draw=draw===n?null:n;render()},draw===n?"on":"");
+  hd.append(bz,btn("Test",()=>fetch("/api/test/"+n,{method:"POST"}).then(()=>toast("Fired "+n))),btn("Delete",()=>{if(confirm("Delete "+n+"?")){delete cfg.devices[n];render()}},"d"));
+  const r=document.createElement("div");r.className="row";r.append(sel(v,"gesture",["point","tap"]),sel(v,"backend",Object.keys(BK),render));
+  e.append(r);const g=document.createElement("div");g.className="row";
+  BK[v.backend||"ha"].forEach(f=>{const[k,ty]=f.split(":");g.append(fld(v,k,k,ty)) });e.append(g);d.append(e)});
+ sizeCv()}
+function btn(t,f,c){const b=document.createElement("button");b.textContent=t;b.onclick=f;if(c)b.className=c;return b}
+function addDev(){const n=(prompt("Device name (e.g. tv, bulb)")||"").trim();if(!n||cfg.devices[n])return;
+ cfg.devices[n]={gesture:"point",backend:"ha",service:"light/toggle",entity:""};render()}
+async function save(){const r=await fetch("/api/config",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(cfg)});toast(r.ok?"Saved":"Save failed")}
+// zone drawing
+const cv=$("#cv"),img=$("#img");let st=null;
+function sizeCv(){cv.width=img.clientWidth;cv.height=img.clientHeight}
+img.onload=sizeCv;addEventListener("resize",sizeCv);
+const pos=e=>{const r=cv.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+cv.style.cursor="crosshair";cv.style.pointerEvents="none";
+setInterval(()=>cv.style.pointerEvents=draw?"auto":"none",100);
+cv.onmousedown=e=>{if(draw)st=pos(e)};
+cv.onmousemove=e=>{if(!st)return;const[x,y]=pos(e),g=cv.getContext("2d");g.clearRect(0,0,cv.width,cv.height);g.strokeStyle="#4ea1ff";g.lineWidth=2;g.strokeRect(st[0]*cv.width,st[1]*cv.height,(x-st[0])*cv.width,(y-st[1])*cv.height)};
+cv.onmouseup=async e=>{if(!st)return;const[x,y]=pos(e);const z=[Math.min(st[0],x),Math.min(st[1],y),Math.max(st[0],x),Math.max(st[1],y)];st=null;cv.getContext("2d").clearRect(0,0,cv.width,cv.height);
+ if(z[2]-z[0]>.01&&z[3]-z[1]>.01){cfg.devices[draw].zone=z.map(v=>+v.toFixed(4));draw=null;await save();render()}};
+// status
+setInterval(async()=>{try{const s=await(await fetch("/api/status")).json();
+ $("#dot").className="dot"+(s.connected?" on":"");$("#stat").textContent=s.connected?`${s.fps} fps · ${s.size.join("×")}`:"no camera frames";
+ $("#log").textContent=s.log.join("\n");document.querySelectorAll(".card[id^=dev-]").forEach(c=>c.classList.toggle("aimed",s.aimed.includes(c.id.slice(4))))}catch{}},700);
+fetch("/api/config").then(r=>r.json()).then(c=>{cfg=c;render()});
+</script></body></html>

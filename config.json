@@ -1,0 +1,43 @@
+{
+  "camera": {
+    "source": "0",
+    "width": 1280,
+    "height": 720,
+    "mirror": false,
+    "headers": {}
+  },
+  "zones_file": "zones.json",
+  "ha": {
+    "url": "http://homeassistant.local:8123",
+    "token_env": "HA_TOKEN"
+  },
+  "devices": {
+    "tv": {
+      "gesture": "tap",
+      "backend": "ha",
+      "service": "media_player/toggle",
+      "entity": "media_player.living_room_tv"
+    },
+    "bulb": {
+      "gesture": "point",
+      "backend": "tuya",
+      "id": "DEVICE_ID",
+      "ip": "192.168.1.50",
+      "key": "LOCAL_KEY",
+      "version": 3.4,
+      "dp": 20,
+      "zone": [
+        0.5359375,
+        0.09583333333333334,
+        0.6578125,
+        0.23333333333333334
+      ]
+    }
+  },
+  "tuning": {
+    "dwell": 1,
+    "push_ratio": 1.22,
+    "push_window": 0.4,
+    "cooldown": 2.5
+  }
+}
