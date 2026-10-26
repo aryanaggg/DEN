@@ -1,9 +1,24 @@
 """Smoke tests for the Engine against the real webcam/camera source."""
 import time
 
+import cv2
+import pytest
+
 from engine import Engine
 
 
+pytestmark = pytest.mark.hardware
+
+
+def _camera_opens():
+    cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+    try:
+        return cap.isOpened()
+    finally:
+        cap.release()
+
+
+@pytest.mark.skipif(not _camera_opens(), reason="no camera available")
 def test_engine_starts_and_produces_frames():
     eng = Engine("config.json")
     eng.start()
@@ -17,6 +32,7 @@ def test_engine_starts_and_produces_frames():
     eng.stop = True
 
 
+@pytest.mark.skipif(not _camera_opens(), reason="no camera available")
 def test_engine_reload_on_camera_change():
     eng = Engine("config.json")
     eng.start()

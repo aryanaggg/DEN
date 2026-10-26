@@ -7,7 +7,7 @@ Control smart home devices by pointing at them. A webcam, OpenCV and MediaPipe t
 - Real-time hand tracking (21 landmarks, MediaPipe Hand Landmarker)
 - Aim-based control: point at a device to select it
 - Two gestures: **point + hold** and **point + tap (push)**
-- Draggable zone calibration, saved to `zones.json`
+- Draggable zone calibration, saved to `config.json` (`devices[].zone`)
 - Any device Home Assistant supports (lights, TV, fans, plugs)
 
 ## How it works
@@ -42,7 +42,7 @@ The hand model (`hand_landmarker.task`) downloads automatically on first run.
 
 ## Web interface
 
-Open `http://127.0.0.1:8000`: live annotated feed, camera source with presets, tuning, add/edit/delete/test devices, and zone drawing by dragging on the video. Changes apply on **Save** (zones save immediately). `gesture_home.py` remains as the desktop-window version.
+Open `http://127.0.0.1:9000`: live annotated feed, camera source with presets, tuning, add/edit/delete/test devices, and zone drawing by dragging on the video. Changes apply on **Save** (zones save immediately). `gesture_home.py` remains as the desktop-window version.
 
 ## Usage (desktop window)
 
@@ -69,7 +69,7 @@ Set `camera.source` in `config.json`, or pass `--source`.
 | Raspberry Pi camera | `picam` (needs `picamera2`) |
 | GStreamer pipeline (Jetson, libcamera, NDI) | `gst:<pipeline ending in appsink>` |
 
-Frames are read in a background thread (always newest frame, auto-reconnect). Set `"mirror": false` for ceiling or wall cameras. Zones are saved per `zones_file`, so use a different file per camera.
+Frames are read in a background thread (always newest frame, auto-reconnect). Set `"mirror": false` for ceiling or wall cameras. Zones are written to `devices[].zone` in `config.json`; the legacy `zones_file` is read once at startup for migration only and never written. Use a different `zones_file` per camera only if you have a legacy file to migrate.
 
 ## Device backends
 
@@ -81,6 +81,7 @@ Each device in `config.json` has a `gesture` (`point` or `tap`) and a `backend`.
 | `tuya` (local LAN) | `id`, `ip` (or `"Auto"`), `key`, `version` (3.3/3.4/3.5), `dp` (1 for plugs, 20 for older bulbs), `op` |
 | `tuya_cloud` | `id`, `region`, `code` (`switch_1` / `switch_led`), `op`; env `TUYA_KEY_ID`, `TUYA_SECRET` |
 | `http` | `url`, `method`, `json`, `headers` |
+| `cmd` | `command` (shell command, runs via subprocess) |
 | `ntfy` | `topic`, `title`, `message`, `priority` |
 | `pushover` | `token`, `user`, `message`, `title` (env: `PUSHOVER_TOKEN`, `PUSHOVER_USER`) |
 | `slack` | `url` (incoming webhook), `text` |
@@ -121,7 +122,7 @@ Each device in `config.json` has a `gesture` (`point` or `tap`) and a `backend`.
 | `sources.py` | Camera source readers |
 | `actions.py` | Device backends (HA, Tuya, HTTP, cmd) |
 | `config.json` | Camera and device config |
-| `zones.json` | Saved device zones (created on calibration) |
+| `zones.json` | Legacy zone file. Read once at startup to migrate `devices[].zone`; never written. Zones are saved to `config.json` (`devices[].zone`). |
 | `gesture.py` | Shared detection logic (pointing, aim ray, push, zone drawing) |
 | `config.py` | Config load/save/validate + legacy zone migration |
 | `requirements.txt` | Runtime dependencies |

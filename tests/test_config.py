@@ -66,3 +66,36 @@ def test_migrates_legacy_zones_json(tmp_path, monkeypatch):
         json.dump({"bulb": [0.5, 0.5, 0.6, 0.6]}, f)
     cfg = Config(str(p))
     assert cfg.devices()["bulb"]["zone"] == [0.5, 0.5, 0.6, 0.6]
+
+
+def test_placeholder_warning_emitted(tmp_path, capsys):
+    p = tmp_path / "c.json"
+    write_tmp(p, {
+        "camera": {},
+        "tuning": {},
+        "devices": {
+            "bulb": {"id": "DEVICE_ID", "key": "LOCAL_KEY", "ip": "192.168.1.50"},
+            "clean": {"id": "real-id"},
+        },
+    })
+    cfg = Config(str(p))
+    out = capsys.readouterr().out
+    assert "DEVICE_ID" in out
+    assert "LOCAL_KEY" in out
+    assert "192.168.1.50" in out
+    # still loads despite placeholders
+    assert cfg.devices()["bulb"]["id"] == "DEVICE_ID"
+    assert cfg.devices()["clean"]["id"] == "real-id"
+
+
+def test_no_placeholder_warning(tmp_path, capsys):
+    p = tmp_path / "c.json"
+    write_tmp(p, {
+        "camera": {},
+        "tuning": {},
+        "devices": {"tv": {"id": "real-id", "key": "real-key", "ip": "10.0.0.1"}},
+    })
+    cfg = Config(str(p))
+    out = capsys.readouterr().out
+    assert "warning" not in out.lower()
+    assert cfg.devices()["tv"]["id"] == "real-id"

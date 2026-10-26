@@ -44,6 +44,7 @@ class Config:
                 pass
 
         self._normalize(cfg)
+        self._warn_placeholders(cfg)
         return cfg
 
     def _normalize(self, cfg):
@@ -61,6 +62,17 @@ class Config:
             cfg["camera"].setdefault(k, v)
         for k, v in DEFAULT["ha"].items():
             cfg["ha"].setdefault(k, v)
+
+    def _warn_placeholders(self, cfg):
+        for name, d in cfg.get("devices", {}).items():
+            if not isinstance(d, dict):
+                continue
+            if d.get("id") == "DEVICE_ID":
+                print(f"[config] warning: device '{name}' still uses placeholder id 'DEVICE_ID'")
+            if d.get("key") == "LOCAL_KEY":
+                print(f"[config] warning: device '{name}' still uses placeholder key 'LOCAL_KEY'")
+            if d.get("ip") == "192.168.1.50":
+                print(f"[config] warning: device '{name}' still uses example ip '192.168.1.50'")
 
     # ------------------------------------------------------------------ save
     def save(self, cfg=None):
