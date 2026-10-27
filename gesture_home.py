@@ -14,6 +14,7 @@ from sources import Source  # first: sets FFmpeg env before cv2 loads
 import argparse
 import json
 import os
+import threading
 import time
 import urllib.request
 from collections import deque
@@ -25,6 +26,7 @@ from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
 
 import actions
+from capabilities import scale_value
 
 MODEL = "hand_landmarker.task"
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
@@ -75,6 +77,7 @@ def main():
     dwell_start = {n: None for n in names}
     armed = {n: True for n in names}
     last_fire = {n: 0 for n in names}
+    slide_state = {n: {"val": None, "t": 0} for n in names}
     last_ts = 0
 
     tuning = DEFAULT_TUNING.copy()
@@ -115,6 +118,27 @@ def main():
         for n, d in devices.items():
             if not aimed[n]:
                 dwell_start[n], armed[n] = None, True
+                slide_state[n] = {"val": None, "t": 0}
+                continue
+            # Continuous slide: position within the zone sets the value,
+            # streamed while held (no cooldown gate).
+            if d.get("gesture") == "slide":
+                cap = d.get("capability"); zone = d.get("zone")
+                if cap and zone:
+                    s = slide_state[n]
+                    x = lm[8].x * w; y = lm[8].y * h
+                    x1, y1, x2, y2 = (zone[0]*w, zone[1]*h, zone[2]*w, zone[3]*h)
+                    axis = d.get("axis", "vertical")
+                    span_x = x2 - x1 or 1; span_y = y2 - y1 or 1
+                    fraction = (x - x1) / span_x if axis == "horizontal" else (y - y1) / span_y
+                    fraction = max(0.0, min(1.0, fraction))
+                    value = scale_value(cap, fraction)
+                    st = slide_state[n]
+                    if st["val"] is None or abs(value - st["val"]) >= 3 or now - st["t"] >= 0.3:
+                        threading.Thread(target=actions.capability_command,
+                                         args=(d, cfg.data, cap), kwargs={"value": value},
+                                         daemon=True).start()
+                        st["val"], st["t"] = value, now
                 continue
             if not armed[n] or now - last_fire[n] < tuning["cooldown"]:
                 continue

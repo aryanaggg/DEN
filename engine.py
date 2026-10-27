@@ -18,6 +18,7 @@ from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
 
 import actions
+import capabilities
 
 MODEL = "hand_landmarker.task"
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
@@ -49,6 +50,40 @@ class Engine:
         self._say(name, "fired")
         actions.run(d, self.cfg.data, log=lambda m: self._say(name, m))
         return True
+
+    # ------------------------------------------------------------ slide
+
+    def _slide(self, name, d, lm, w, h, now, s):
+        """Continuous slide: hand position within the zone sets a capability
+        value.  Smoothed: only send when the value moves enough or enough time
+        passed, so the device is not flooded."""
+        cap = d.get("capability")
+        zone = d.get("zone")
+        if not cap or not zone:
+            return
+        axis = d.get("axis", "vertical")
+        x = lm[8].x * w
+        y = lm[8].y * h
+        x1, y1, x2, y2 = zone[0] * w, zone[1] * h, zone[2] * w, zone[3] * h
+        span_x = x2 - x1 or 1
+        span_y = y2 - y1 or 1
+        if axis == "horizontal":
+            fraction = (x - x1) / span_x
+        else:
+            fraction = (y - y1) / span_y
+        fraction = max(0.0, min(1.0, fraction))
+        value = capabilities.scale_value(cap, fraction)
+        last = s["slide_val"]
+        if last is None or abs(value - last) >= 3 or now - s["slide_t"] >= 0.3:
+            threading.Thread(target=self._slide_send,
+                             args=(name, d, cap, value), daemon=True).start()
+            s["slide_val"], s["slide_t"] = value, now
+
+    def _slide_send(self, name, d, cap, value):
+        ok, detail = actions.capability_command(d, self.cfg.data, cap,
+                                                value=value)
+        self._say(name, f"slide {cap} {value}% -> "
+                        f"{'ok' if ok else 'error: ' + detail}")
 
     # ------------------------------------------------------------ loop
     def start(self):
@@ -96,6 +131,7 @@ class Engine:
         res = det.detect_for_video(
             mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), ts)
         aimed, tap = {}, False
+        lm = None
         if res.hand_landmarks:
             lm = res.hand_landmarks[0]
             draw_landmarks(frame, lm, w, h)
@@ -108,9 +144,16 @@ class Engine:
         self.aimed = list(aimed)
 
         for n, d in devs.items():
-            s = self.st.setdefault(n, {"dwell": None, "armed": True, "last": 0})
+            s = self.st.setdefault(n, {"dwell": None, "armed": True, "last": 0,
+                                       "slide_val": None, "slide_t": 0})
             if n not in aimed:
                 s["dwell"], s["armed"] = None, True
+                s["slide_val"], s["slide_t"] = None, 0
+                continue
+            # Continuous slide: position within the zone sets the value.
+            # Not gated by the per-device cooldown (it streams while held).
+            if d.get("gesture") == "slide":
+                self._slide(n, d, lm, w, h, now, s)
                 continue
             if not s["armed"] or now - s["last"] < t["cooldown"]:
                 continue

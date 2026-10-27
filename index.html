@@ -1,88 +1,688 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gesture Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#111418;--card:#1b2027;--bd:#2a313b;--tx:#e6e9ee;--mu:#8b95a5;--ac:#4ea1ff;--ok:#3ecf8e;--er:#ff6b6b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif}
-header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--bd)}
-header h1{font-size:16px;margin:0;flex:1}.dot{width:9px;height:9px;border-radius:50%;background:var(--er);display:inline-block;margin-right:6px}.dot.on{background:var(--ok)}
-main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:16px;padding:16px}
-@media(max-width:900px){main{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
-.card.aimed{border-color:var(--ok)}h2{font-size:13px;margin:0 0 10px;color:var(--mu);text-transform:uppercase;letter-spacing:.05em}
-.video{position:relative;background:#000;border-radius:10px;overflow:hidden}.video img,.video canvas{display:block;width:100%}.video canvas{position:absolute;inset:0;height:100%}
-label{display:block;font-size:12px;color:var(--mu);margin-bottom:8px}
-input,select,textarea{width:100%;margin-top:3px;padding:6px 8px;background:#12161b;border:1px solid var(--bd);border-radius:6px;color:var(--tx);font:inherit}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hd{display:flex;gap:6px;align-items:center;margin-bottom:8px}.hd b{flex:1;font-size:15px}
-button{background:#262d37;color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
-button:hover{border-color:var(--ac)}button.p{background:var(--ac);color:#06121f;border-color:var(--ac);font-weight:600}button.d{color:var(--er)}button.on{border-color:var(--ok);color:var(--ok)}
-pre{margin:0;max-height:150px;overflow:auto;font-size:12px;color:var(--mu);white-space:pre-wrap}
-.chk{display:flex;gap:8px;align-items:center}.chk input{width:auto;margin:0}
-#toast{position:fixed;bottom:16px;right:16px;background:var(--ok);color:#04150d;padding:8px 14px;border-radius:8px;opacity:0;transition:.2s}#toast.show{opacity:1}
-</style></head><body>
-<header><h1>Gesture Home</h1><span><span class="dot" id="dot"></span><span id="stat">connecting</span></span><button class="p" onclick="save()">Save</button></header>
-<main>
- <section>
-  <div class="video"><img id="img" src="/stream"><canvas id="cv"></canvas></div>
-  <div class="card" style="margin-top:12px"><h2>Log</h2><pre id="log"></pre></div>
- </section>
- <section>
-  <div class="card"><h2>Camera</h2><div id="cam"></div></div>
-  <div class="card"><h2>Tuning</h2><div id="tun" class="row"></div></div>
-  <div class="hd"><b>Devices</b><button onclick="addDev()">+ Add device</button></div>
-  <div id="devs"></div>
- </section>
-</main><div id="toast"></div>
+:root{--bg:#0b0d10;--card:#11181f;--card2:#161d27;--bd:#262e3a;--tx:#e8eaf2;--muted:#8b94a5;--ac:#3ddc97;--ac-dim:#2e7d5f;--err:#ff6b6b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:"Inter",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;font-size:14px;line-height:1.4}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--bd);background:#0f1217;position:sticky;top:0;z-index:10}
+header h1{font-size:17px;font-weight:600;letter-spacing:-.02em;margin:0;color:var(--tx)}
+.dot{width:8px;height:8px;border-radius:50%;background:#444;display:inline-block;margin-right:6px}.dot.on{background:var(--ac)}
+#stat{font-size:13px;color:var(--muted)}
+button{font:inherit;border:1px solid var(--bd);border-radius:8px;padding:7px 12px;background:#161d27;color:var(--tx);cursor:pointer;font-size:13px}
+button:hover{border-color:#3a4555}
+button.primary{background:var(--ac);border-color:var(--ac);color:#031a10;font-weight:600}
+button.primary:disabled{opacity:.6;cursor:not-allowed}
+button.ghost{background:transparent}
+button.small{padding:5px 10px;font-size:12px}
+button:disabled{opacity:.55;cursor:not-allowed}
+.grid{display:flex;gap:20px;padding:24px 20px 40px}
+.camera{flex:1;min-width:260px;position:relative;background:#000;border-radius:10px;overflow:hidden}
+.camera img,.camera canvas{display:block;width:100%;height:auto}
+.camera canvas{position:absolute;inset:0;pointer-events:none}
+.sidebar{width:340px;display:flex;flex-direction:column;gap:16px;flex-shrink:0}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px}
+.card h2{margin:0 0 10px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.dev{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid #1f2a36;border-radius:8px;margin-bottom:8px;background:#0d1218}
+.dev:hover{border-color:#2b3746}
+.dev .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dev .name{font-weight:600;font-size:13.5px;color:var(--tx);min-width:0}
+.dev .type{font-size:12px;color:var(--muted)}
+.dev .badge{font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid;color:var(--muted);border-color:var(--muted);white-space:nowrap}
+.dev .badge.ready{color:var(--ac);border-color:var(--ac-dim)}
+.dev .badge.needs{color:var(--err);border-color:var(--err)}
+.dev .actions{display:flex;gap:6px;margin-top:6px}
+.gest{padding:8px 10px;border-bottom:1px solid #1f2a36;display:flex;flex-direction:column;gap:8px}
+.gest:last-child{border-bottom:none}
+.gest .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gest .sent{font-size:13px;color:#d8dee7;min-width:0}
+.gest .sent b{color:var(--tx)}
+.gest .result{font-size:12px;color:var(--muted)}
+.gest .result.ok{color:var(--ac)}.gest .result.bad{color:var(--err)}
+.gest .tbtn{padding:5px 10px}
+.gest .row-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.hidden{display:none!important}
+.empty{font-size:12px;color:var(--muted);text-align:center;padding:16px 0}
+.modal{position:fixed;inset:0;background:rgba(2,5,9,.75);display:flex;align-items:center;justify-content:center;z-index:40;padding:24px}
+.modal-inner{background:var(--card);border:1px solid var(--bd);border-radius:12px;width:min(92vw,640px);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;color:var(--tx)}
+.modal-inner header{padding:16px 20px;border-bottom:none;background:transparent;position:relative;top:auto}
+.modal-inner header h1{font-size:16px;color:var(--tx);margin:0}
+.modal-inner header .close{position:absolute;right:12px;top:10px;background:none;border:0;color:var(--muted);font-size:20px;line-height:1;padding:2px}
+.modal-body{padding:0 20px 20px;overflow-y:auto;color:var(--tx)}
+.modal-actions{display:flex;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--bd);background:#0f1217}
+.step-bar{display:flex;gap:10px;padding:12px 20px 6px}
+.step{width:26px;height:26px;border-radius:50%;border:1px solid var(--bd);background:#0d1218;color:var(--muted);font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.step.done{border-color:var(--ac);color:var(--ac);background:#062218}
+.lead{color:var(--muted);font-size:13px;margin:8px 0 14px;line-height:1.5}
+.choice-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.choice{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:#0d1218;cursor:pointer}
+.choice input{appearance:none;width:18px;height:18px;border:1px solid var(--bd);border-radius:4px;background:#0b0d10;margin:0}
+.choice input:checked{border-color:var(--ac);background:var(--ac)}
+.choice span{font-size:13px;color:var(--tx)}
+.choice.selected{border-color:var(--ac);background:#08211a}
+.draw-wrap{position:relative;background:#000;border-radius:8px;overflow:hidden;margin-top:10px}
+.draw-wrap img{width:100%;height:auto;display:block}
+.draw-wrap canvas{position:absolute;inset:0;pointer-events:none}
+.draw-hint{position:absolute;left:8px;bottom:8px;background:rgba(2,5,9,.8);color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;pointer-events:none}
+.small{font-size:12px;color:var(--muted)}
+.muted{color:var(--muted)}
+.disc-card{padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:#0d1218;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;color:var(--tx)}
+.disc-card .info .n{font-weight:600;color:var(--tx)}.disc-card .info .t{font-size:12px;color:var(--muted)}
+.adv{margin-top:10px;border:1px solid var(--bd);border-radius:8px;background:#0d1218;overflow:hidden;color:var(--tx)}
+.adv .bar{display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-size:12.5px;color:var(--muted);font-weight:600}
+.adv .bar::after{content:"▸";font-size:10px;margin-left:auto}
+.adv.open .bar::after{content:"▾"}
+.adv .panel{padding:10px 12px 12px;display:none}
+.adv.open .panel{display:block}
+.adv .row{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.adv label{font-size:12px;color:var(--muted)}
+.adv input{background:#0b0d10;border:1px solid var(--bd);border-radius:6px;color:var(--tx);padding:6px 8px;font:inherit}
+.adv .help{font-size:11.5px;color:#5c6878;margin-top:2px}
+.result.ok{color:var(--ac)}.result.bad{color:var(--err)}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--ac);color:#031a10;padding:8px 14px;border-radius:8px;font-weight:600;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1}
+.form-row{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.form-row label{font-size:12px;color:var(--muted)}
+.form-row input{background:#0b0d10;border:1px solid var(--bd);border-radius:6px;color:var(--tx);padding:7px 9px;font:inherit}
+@media (max-width:500px){
+  .dev{flex-direction:column;align-items:flex-start}
+  .dev .head{width:100;justify-content:space-between}
+  .dev .actions{width:100;justify-content:flex-end}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Gesture Home</h1>
+  <div class="status"><span class="dot" id="dot"></span><span id="stat">Ready</span></div>
+  <button class="ghost" id="findBtn">Find devices</button>
+  <button class="primary" id="addDevBtn" onclick="openAdd()">+ Add gesture</button>
+</header>
+<div class="grid">
+  <div class="camera">
+    <img id="img" src="/stream">
+    <canvas id="cv"></canvas>
+    <div id="drawHint" class="hint">Point at a device × its box turns green.</div>
+  </div>
+  <div class="sidebar">
+    <section class="card">
+      <h2>Your devices</h2>
+      <div id="devList"></div>
+      <div id="devEmpty" class="empty hidden">No devices yet. Tap "Find devices" to scan your network.</div>
+    </section>
+    <section class="card gestures">
+      <h2>Your gestures</h2>
+      <div id="gestList"></div>
+      <div id="gestEmpty" class="empty hidden">No gestures yet. Tap "+ Add gesture" to create one.</div>
+    </section>
+  </div>
+</div>
+
+<!-- Find devices dialog -->
+<dialog id="findDlg" class="modal">
+  <div class="modal-inner">
+    <header><h1>Find devices</h1><button class="close" onclick="closeFind()">×</button></header>
+    <div class="modal-body">
+      <p class="lead" id="findLead">Scanning your network for smart devices…</p>
+      <div id="findMsg" class="small muted"></div>
+      <div class="disc-grid" id="findGrid"></div>
+      <div class="card" style="margin-top:12px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <button class="ghost small" id="tuyaConnectBtn" onclick="toggleTuyaLogin()">Connect Tuya account</button>
+          <span class="small muted" id="tuyaStatus"></span>
+        </div>
+        <div id="tuyaLoginForm" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)">
+          <div class="form-row"><label>Region</label><input id="tuyaRegion" value="us" placeholder="us"></div>
+          <div class="form-row"><label>Access ID (key_id)</label><input id="tuyaKeyId" placeholder="key_id"></div>
+          <div class="form-row"><label>Secret</label><input id="tuyaSecret" type="password" placeholder="secret"></div>
+          <button class="primary small" onclick="tuyaLogin()">Connect Tuya account</button>
+          <div id="tuyaLoginMsg" class="small" style="margin-top:6px"></div>
+          <div class="small muted" style="margin-top:6px">Get these from the Tuya IoT platform: Cloud → Projects → your project → Access ID & Secret.</div>
+        </div>
+      </div>
+      <p class="small muted">Tuya, Philips Hue, WiZ, Chromecast/Android TV, Samsung/LG TVs, and Home Assistant on your LAN.</p>
+    </div>
+    <div class="modal-actions"><button class="primary" onclick="closeFind()">Close</button></div>
+  </div>
+</dialog>
+
+<!-- Add gesture dialog -->
+<dialog id="addDlg" class="modal">
+  <div class="modal-inner">
+    <header><h1 id="dlgTitle">Add gesture</h1><button class="close" onclick="closeAdd()">×</button></header>
+    <div class="modal-body">
+      <div class="step-bar"><span class="step done">1</span><span class="step">2</span><span class="step">3</span></div>
+      <h2 id="stepTitle">Choose a device</h2>
+      <p class="lead" id="stepLead">Which device should this control?</p>
+      <div id="step1" class="step-panel">
+        <div id="step1Empty" class="hidden" style="text-align:center;color:var(--muted);font-size:13px;padding:20px 0">
+          No devices added yet.<br>
+          <button class="primary" onclick="closeAdd();document.getElementById('findDlg').showModal()" style="margin-top:8px">Find devices on your network</button>
+        </div>
+        <div id="step1List"></div>
+      </div>
+      <div id="step2" class="step-panel hidden">
+        <p class="lead">What should happen?</p>
+        <div class="choice-grid" id="actionChoices">
+          <label class="choice"><input type="radio" name="action" value="toggle" checked><span>Toggle (on/off)</span></label>
+          <label class="choice"><input type="radio" name="action" value="on"><span>Turn on</span></label>
+          <label class="choice"><input type="radio" name="action" value="off"><span>Turn off</span></label>
+        </div>
+      </div>
+      <div id="step3" class="step-panel hidden">
+        <p class="lead">How do you trigger it?</p>
+        <div class="choice-grid" id="gestureChoices">
+          <label class="choice"><input type="radio" name="gesture" value="point"><span>Point and hold for 1 second</span></label>
+          <label class="choice"><input type="radio" name="gesture" value="tap"><span>Tap (push at camera)</span></label>
+          <label class="choice"><input type="radio" name="gesture" value="slide_v"><span>Pinch and slide up/down</span></label>
+          <label class="choice"><input type="radio" name="gesture" value="slide_h"><span>Pinch and slide left/right</span></label>
+        </div>
+        <div class="draw-wrap">
+          <img id="step3Img" src="/stream">
+          <canvas id="drawCv"></canvas>
+          <div class="draw-hint">Drag a box over <span id="drawTarget"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="ghost" id="backBtn" onclick="addBack()">Back</button>
+      <button class="primary hidden" id="nextBtn" onclick="addNext()">Next</button>
+      <button class="primary hidden" id="saveBtn" onclick="addSave()">Save gesture</button>
+      <button class="ghost" onclick="closeAdd()">Cancel</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Advanced device settings dialog -->
+<dialog id="advDlg" class="modal">
+  <div class="modal-inner">
+    <header><h1>Device settings</h1><button class="close" onclick="document.getElementById('advDlg').close()">×</button></header>
+    <div class="modal-body">
+      <div id="advName" style="font-weight:600;margin-bottom:12px;color:var(--tx)"></div>
+      <div id="advFields"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="ghost" onclick="document.getElementById('advDlg').close()">Cancel</button>
+      <button class="primary" onclick="advSave()">Save</button>
+    </div>
+  </div>
+</dialog>
+
 <script>
 const $=s=>document.querySelector(s);
-const BK={ha:["service","entity"],tuya:["id","ip","key","version:n","dp:n","op"],tuya_cloud:["id","region","code","op"],http:["url","method"],cmd:["command"],slack:["url","text"],discord:["url","content"],telegram:["token","chat_id","text"],ntfy:["topic","title","message","priority"],pushover:["token","user","message","title"],log:["message"]};
-const PRE={"Webcam":"0","RTSP / CCTV":"rtsp://user:pw@192.168.1.20:554/stream1","MJPEG / ESP32-CAM":"http://192.168.1.30:81/stream","Snapshot URL":"snapshot:http://192.168.1.30/shot.jpg","HLS / RTMP":"http://host/stream.m3u8","Video file":"demo.mp4","Screen":"screen","Pi camera":"picam","GStreamer":"gst:"};
-let cfg,draw=null,toastT;
-function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),1600)}
-function fld(o,k,label,num){const l=document.createElement("label");l.append(label||k);const i=document.createElement("input");i.value=o[k]??"";if(num)i.type="number",i.step="any";
- i.oninput=()=>{o[k]=num&&i.value!==""?Number(i.value):i.value};l.append(i);return l}
-function sel(o,k,opts,cb){const l=document.createElement("label");l.append(k);const s=document.createElement("select");
- opts.forEach(x=>s.add(new Option(x,x,0,o[k]===x)));s.onchange=()=>{o[k]=s.value;cb&&cb()};l.append(s);return l}
-function render(){
- const c=cfg.camera,cam=$("#cam");cam.innerHTML="";
- const ps=document.createElement("label");ps.append("Preset");const p=document.createElement("select");p.add(new Option("— pick to fill —",""));
- Object.keys(PRE).forEach(k=>p.add(new Option(k,PRE[k])));p.onchange=async()=>{if(!p.value)return;c.source=p.value;
-  if(["0","screen","picam"].includes(p.value)){await save();render();return}
-  render();const i=document.querySelector("#cam input");i.focus();i.select();toast("Edit the address, then press Apply camera")};ps.append(p);
- const r=document.createElement("div");r.className="row";r.append(fld(c,"width","Width",1),fld(c,"height","Height",1));
- const m=document.createElement("label");m.className="chk";const mc=document.createElement("input");mc.type="checkbox";mc.checked=c.mirror!==false;mc.onchange=()=>c.mirror=mc.checked;m.append(mc,"Mirror view");
- const h=document.createElement("label");h.append("HTTP headers (JSON, for snapshot sources)");const ht=document.createElement("input");ht.value=JSON.stringify(c.headers||{});
- ht.onchange=()=>{try{c.headers=JSON.parse(ht.value||"{}")}catch{toast("Invalid JSON")}};h.append(ht);
- cam.append(ps,fld(c,"source","Source"),r,m,h,btn("Apply camera",save,"p"));
- const t=$("#tun");t.innerHTML="";[["dwell","Hold time (s)"],["cooldown","Cooldown (s)"],["push_ratio","Tap ratio"],["push_window","Tap window (s)"]].forEach(([k,l])=>t.append(fld(cfg.tuning,k,l,1)));
- const d=$("#devs");d.innerHTML="";
- Object.entries(cfg.devices).forEach(([n,v])=>{
-  const e=document.createElement("div");e.className="card";e.id="dev-"+n;
-  e.innerHTML=`<div class="hd"><b>${n}</b></div>`;
-  const hd=e.firstChild;
-  const bz=btn(draw===n?"Drawing…":(v.zone?"Redraw zone":"Draw zone"),()=>{draw=draw===n?null:n;render()},draw===n?"on":"");
-  hd.append(bz,btn("Test",()=>fetch("/api/test/"+n,{method:"POST"}).then(()=>toast("Fired "+n))),btn("Delete",()=>{if(confirm("Delete "+n+"?")){delete cfg.devices[n];render()}},"d"));
-  const r=document.createElement("div");r.className="row";r.append(sel(v,"gesture",["point","tap"]),sel(v,"backend",Object.keys(BK),render));
-  e.append(r);const g=document.createElement("div");g.className="row";
-  BK[v.backend||"ha"].forEach(f=>{const[k,ty]=f.split(":");g.append(fld(v,k,k,ty)) });e.append(g);d.append(e)});
- sizeCv()}
-function btn(t,f,c){const b=document.createElement("button");b.textContent=t;b.onclick=f;if(c)b.className=c;return b}
-function addDev(){const n=(prompt("Device name (e.g. tv, bulb)")||"").trim();if(!n||cfg.devices[n])return;
- cfg.devices[n]={gesture:"point",backend:"ha",service:"light/toggle",entity:""};render()}
-async function save(){const r=await fetch("/api/config",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(cfg)});toast(r.ok?"Saved":"Save failed")}
-// zone drawing
-const cv=$("#cv"),img=$("#img");let st=null;
-function sizeCv(){cv.width=img.clientWidth;cv.height=img.clientHeight}
-img.onload=sizeCv;addEventListener("resize",sizeCv);
-const pos=e=>{const r=cv.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
-cv.style.cursor="crosshair";cv.style.pointerEvents="none";
-setInterval(()=>cv.style.pointerEvents=draw?"auto":"none",100);
-cv.onmousedown=e=>{if(draw)st=pos(e)};
-cv.onmousemove=e=>{if(!st)return;const[x,y]=pos(e),g=cv.getContext("2d");g.clearRect(0,0,cv.width,cv.height);g.strokeStyle="#4ea1ff";g.lineWidth=2;g.strokeRect(st[0]*cv.width,st[1]*cv.height,(x-st[0])*cv.width,(y-st[1])*cv.height)};
-cv.onmouseup=async e=>{if(!st)return;const[x,y]=pos(e);const z=[Math.min(st[0],x),Math.min(st[1],y),Math.max(st[0],x),Math.max(st[1],y)];st=null;cv.getContext("2d").clearRect(0,0,cv.width,cv.height);
- if(z[2]-z[0]>.01&&z[3]-z[1]>.01){cfg.devices[draw].zone=z.map(v=>+v.toFixed(4));draw=null;await save();render()}};
-// status
-setInterval(async()=>{try{const s=await(await fetch("/api/status")).json();
- $("#dot").className="dot"+(s.connected?" on":"");$("#stat").textContent=s.connected?`${s.fps} fps · ${s.size.join("×")}`:"no camera frames";
- $("#log").textContent=s.log.join("\n");document.querySelectorAll(".card[id^=dev-]").forEach(c=>c.classList.toggle("aimed",s.aimed.includes(c.id.slice(4))))}catch{}},700);
-fetch("/api/config").then(r=>r.json()).then(c=>{cfg=c;render()});
-</script></body></html>
+let cfg={}, discovered=[], tuyaLoggedIn=false, status={aimed:[]};
+let addState={step:1,device:null,action:"power:toggle",gesture:"point",axis:"vertical",zone:null,drawStart:null};
+
+const CAP_INFO={
+  power:{label:"Power",kind:"one-shot",sub:["on","off","toggle"]},
+  brightness:{label:"Brightness",kind:"continuous",min:0,max:100,unit:"%"},
+  color:{label:"Color",kind:"continuous",min:0,max:360,unit:"hue"},
+  color_temp:{label:"Color temperature",kind:"continuous",min:0,max:100,unit:"%"},
+  volume:{label:"Volume",kind:"continuous",min:0,max:100,unit:"%"},
+  mute:{label:"Mute",kind:"one-shot"},
+  play_pause:{label:"Play / Pause",kind:"one-shot"},
+  next:{label:"Next",kind:"one-shot"},
+  prev:{label:"Previous",kind:"one-shot"},
+  source:{label:"Source / App",kind:"one-shot"},
+  channel:{label:"Channel",kind:"one-shot"},
+};
+function capLabel(c){return (CAP_INFO[c]||{label:c}).label;}
+function capKind(c){return (CAP_INFO[c]||{kind:"one-shot"}).kind;}
+
+// ---------- config ----------
+async function loadCfg(){
+  const r=await fetch("/api/config"); cfg=await r.json(); render();
+}
+async function putCfg(){
+  await fetch("/api/config",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(cfg)});
+  render();
+}
+function deviceOk(d){
+  const b=d.backend||"ha";
+  if(b==="ha")return!!d.entity;
+  if(b==="http")return!!d.url;
+  if(b==="tuya")return!!(d.id&&d.key&&d.ip);
+  if(b==="tuya_cloud")return!!(d.id&&d.code);
+  if(b==="wiz"||b==="chromecast"||b==="samsungtv"||b==="samsung_tv"||b==="lgtv"||b==="lg_tv")return!!(d.ip||d.host);
+  return true;
+}
+
+function closeAllModals(){
+  for(const id of ["findDlg","addDlg","advDlg"]){
+    const d=document.getElementById(id);
+    if(d&&d.open) d.close();
+  }
+}
+
+// ---------- render ----------
+function render(){ renderDevices(); renderGestures(); }
+function renderDevices(){
+  const box=$("#devList"); box.innerHTML="";
+  const devs=cfg.devices||{};
+  let n=0;
+  Object.entries(devs).forEach(([name,d])=>{
+    n++;
+    const el=document.createElement("div"); el.className="dev";
+    const typeLabel=d.backend==="tuya"?"Tuya":d.backend==="tuya_cloud"?"Tuya Cloud":d.backend==="wiz"?"WiZ bulb":d.backend==="chromecast"?"Chromecast / Android TV":d.backend==="samsungtv"||d.backend==="samsung_tv"?"Samsung TV":d.backend==="lgtv"||d.backend==="lg_tv"?"LG TV":d.backend==="http"?"HTTP/Webhook":d.backend==="slack"?"Slack":d.backend==="discord"?"Discord":d.backend==="telegram"?"Telegram":d.backend==="ntfy"?"ntfy":d.backend==="pushover"?"Pushover":d.backend==="log"?"Log (test)":"Home Assistant";
+    const ok=deviceOk(d);
+    const caps=d.capabilities||["power"];
+    const capHtml=caps.map(c=>`<span class="badge ${capKind(c)==="continuous"?"ready":""}" title="${escapeHtml(capLabel(c))}">${escapeHtml(capLabel(c))}</span>`).join("");
+    const note=d.cap_note||"";
+    el.innerHTML=`
+      <div class="head">
+        <div>
+          <div class="name">${escapeHtml(name)}</div>
+          <div class="type">${escapeHtml(typeLabel)}</div>
+        </div>
+        <span class="badge ${ok?"ready":"needs"}">${ok?"Ready":"Needs setup"}</span>
+      </div>
+      <div class="caps" style="margin:6px 0 2px;font-size:12px;color:var(--muted);display:flex;gap:4px;flex-wrap:wrap">${capHtml}</div>
+      ${note?`<div class="small muted" style="margin-top:2px">${escapeHtml(note)}</div>`:""}
+      <div class="actions">
+        <button class="small tbtn" onclick="testDevice('${escapeJs(name)}')">Test</button>
+        <button class="small ghost" onclick="showDeviceInfo('${escapeJs(name)}')">Device info</button>
+        <button class="small ghost" onclick="recheckCapabilities('${escapeJs(name)}')">Re-check capabilities</button>
+        <button class="small ghost" onclick="openAdv('${escapeJs(name)}')">Edit</button>
+        <button class="small ghost" style="color:var(--err)" onclick="if(confirm('Delete ${escapeJs(name)}?')){delete cfg.devices['${escapeJs(name)}'];putCfg()}">Delete</button>
+      </div>
+    `;
+    box.appendChild(el);
+  });
+  $("#devEmpty").className = n===0 ? "empty" : "empty hidden";
+}
+function renderGestures(){
+  const box=$("#gestList"); box.innerHTML="";
+  const devs=cfg.devices||{};
+  let n=0;
+  Object.entries(devs).forEach(([name,d])=>{
+    n++;
+    const el=document.createElement("div"); el.className="gest";
+    el.innerHTML=`
+      <div class="row">
+        <div class="sent">${gestureSentence(name,d)}</div>
+        <span class="result" id="res-${escapeJs(name)}"></span>
+        <div class="row-actions">
+          <button class="small tbtn" onclick="testDevice('${escapeJs(name)}')">Test</button>
+          <button class="small ghost" onclick="showDeviceInfo('${escapeJs(name)}')">Device info</button>
+          <button class="small ghost" onclick="openAdv('${escapeJs(name)}')">Edit</button>
+        </div>
+      </div>
+    `;
+    box.appendChild(el);
+  });
+  $("#gestEmpty").className = n===0 ? "empty" : "empty hidden";
+}
+
+function gestureSentence(name,d){
+  const g=d.gesture||"point";
+  const action=d.action||("power:"+(d.op||"toggle"));
+  const [cap,sub]=String(action).split(":");
+  const label=capLabel(cap||"power");
+  let phrase;
+  if(cap==="power"){
+    phrase=sub==="on"?"turn its power on":sub==="off"?"turn its power off":"toggle its power";
+  } else if(sub==="slide"||g==="slide"){
+    phrase=`change its ${label.toLowerCase()}`;
+  } else {
+    phrase={mute:"mute it",play_pause:"play / pause",next:"next",prev:"previous",
+            source:"switch its source",channel:"change its channel"}[cap]
+          || `control ${label.toLowerCase()}`;
+  }
+  if(g==="point") return `Point at <b>${escapeHtml(name)}</b> for 1 second, then ${phrase}`;
+  if(g==="tap") return `Tap at <b>${escapeHtml(name)}</b>, then ${phrase}`;
+  const dir=d.axis==="horizontal"?"left/right":"up/down";
+  return `Pinch and slide ${dir} over <b>${escapeHtml(name)}</b> to ${phrase}`;
+}
+
+// ---------- status poll ----------
+async function pollStatus(){
+  try{
+    const s=await(await fetch("/api/status")).json();
+    const dot=$("#dot"); dot.className="dot"+(s.connected?" on":"");
+    $("#stat").textContent=s.connected?`${s.fps} fps ${s.size[0]}×${s.size[1]}`:"no camera";
+    status=s;
+    drawZones();
+  }catch(e){}
+}
+function drawZones(){
+  const cv=$("#cv"), img=$("#img");
+  if(!img.complete||!img.naturalWidth){requestAnimationFrame(drawZones);return;}
+  const r=cv.getBoundingClientRect();
+  cv.width=r.width; cv.height=r.height;
+  const ctx=cv.getContext("2d"); ctx.clearRect(0,0,cv.width,cv.height);
+  const aimed=new Set(status.aimed||[]);
+  const devs=cfg.devices||{};
+  Object.entries(devs).forEach(([name,d])=>{
+    const z=d.zone; if(!z)return;
+    ctx.strokeStyle=aimed.has(name)?varAc:"#5c6878"; ctx.lineWidth=2;
+    ctx.strokeRect(z[0]*r.width,z[1]*r.height,(z[2]-z[0])*r.width,(z[3]-z[1])*r.height);
+    ctx.fillStyle=aimed.has(name)?varAc:"#5c6878"; ctx.font="12px Inter"; ctx.fillText(name,z[0]*r.width+4,z[1]*r.height+16);
+  });
+}
+function varAc(){return getComputedStyle(document.documentElement).getPropertyValue("--ac").trim();}
+setInterval(pollStatus,700);
+
+// ---------- test device ----------
+async function testDevice(name){
+  const d=(cfg.devices||{})[name];
+  const res=document.getElementById("res-"+escapeJs(name));
+  if(d && d.backend==="tuya" && !d.key){
+    res.textContent="Needs Tuya login"; res.className="result bad"; return;
+  }
+  res.textContent="Testing…"; res.className="result";
+  try{
+    const r=await fetch("/api/test/"+name,{method:"POST"});
+    const result=await r.json();
+    res.textContent=result.detail||(result.ok?"It worked":"Failed");
+    res.className=result.ok?"result ok":"result bad";
+  }catch(e){res.textContent="No response"; res.className="result bad";}
+}
+
+async function showDeviceInfo(name){
+  const d=(cfg.devices||{})[name];
+  try{
+    const r=await fetch("/api/device/info/"+encodeURIComponent(name));
+    const info=await r.json();
+    const lines=[`Device: ${name}`,
+      `Backend: ${info.backend||d.backend}`,
+      `IP/host: ${d.ip||d.host||d.dev_id||d.id||"-"}`,
+      `MAC: ${info.details&&info.details.mac?info.details.mac:"-"}`,
+    ];
+    if(d.backend==="tuya"){
+      lines.push(`Device ID: ${d.dev_id||d.id||"-"}`);
+      lines.push(`Version: ${d.version||"-"}`);
+      lines.push(`Local key: ${d.key?"set":"missing (encrypted — cannot control via LAN yet)"}`);
+      lines.push(`Exposed datapoints (dps): ${info.dps?JSON.stringify(info.dps):"unavailable — "+(info.dps_note||"")}`);
+    }
+    if(info.state) lines.push(`Current state: ${JSON.stringify(info.state)}`);
+    if(info.capabilities) lines.push(`Capabilities: ${info.capabilities.join(", ")}`);
+    if(info.cap_note) lines.push(`Note: ${info.cap_note}`);
+    alert(lines.join("\n"));
+  }catch(e){ alert("Could not read device info for "+name); }
+}
+
+// ---------- discovery ----------
+async function findDevices(){
+  closeAllModals();
+  $("#findGrid").innerHTML="<div class='small muted'>Scanning your network…</div>";
+  $("#findLead").textContent="Scanning your network for smart devices…";
+  $("#tuyaLoginForm").className="hidden";
+  $("#tuyaConnectBtn").textContent="Connect Tuya account";
+  $("#tuyaStatus").textContent="";
+  document.getElementById("findDlg").showModal();
+  try{
+    const r=await fetch("/api/discover"); discovered=(await r.json()).devices||[];
+  }catch(e){discovered=[];}
+  renderFind();
+}
+function toggleTuyaLogin(){
+  const form=$("#tuyaLoginForm");
+  if(form.className==="hidden"){
+    form.className="";
+    $("#tuyaConnectBtn").textContent="Hide Tuya login";
+  }else{
+    form.className="hidden";
+    $("#tuyaConnectBtn").textContent="Connect Tuya account";
+  }
+}
+async function tuyaLogin(){
+  const region=$("#tuyaRegion").value.trim();
+  const keyId=$("#tuyaKeyId").value.trim();
+  const secret=$("#tuyaSecret").value.trim();
+  const msg=$("#tuyaLoginMsg"); msg.textContent="";
+  try{
+    const r=await fetch("/api/tuya/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({region,key_id:keyId,secret})});
+    if(!r.ok){ const t=await r.json().catch(()=>({})); throw new Error(t.detail||"login failed"); }
+    tuyaLoggedIn=true;
+    $("#tuyaStatus").textContent="Connected · found cloud devices.";
+    $("#tuyaLoginMsg").textContent="";
+    await findDevices();
+  }catch(e){
+    msg.textContent="Login failed: "+e.message;
+  }
+}
+function renderFind(){
+  const box=$("#findGrid"); box.innerHTML="";
+  if(!discovered.length){box.innerHTML="<div class='small muted'>No devices found on your network.</div>";return;}
+  discovered.forEach(d=>{
+    const el=document.createElement("div"); el.className="disc-card";
+    let name=d.name||d.dev_id||d.host;
+    let badgeHtml='<span class="badge needs">Needs Tuya login</span>';
+    if(d.backend==="tuya" && d.matched && d.key){ badgeHtml='<span class="badge ready">Ready</span>'; name=d.name; }
+    else if(d.backend==="tuya"){ name=d.name; }
+    el.innerHTML=`<div class="info"><div class="n">${escapeHtml(name)}</div><div class="t">${escapeHtml(d.type||"Smart device")}&nbsp;&bull;&nbsp;${escapeHtml(d.backend||"http")}</div></div>${badgeHtml}<button class="small primary" onclick="addDiscovered(${JSON.stringify(d).replace(/'/g,"\\'")})">Add</button>`;
+    box.appendChild(el);
+  });
+}
+// ---------- add discovered device ----------
+function addDiscovered(d){
+  const base={gesture:"point",action:"power:toggle"};
+  let nd;
+  if(d.backend==="tuya"){
+    nd={...base,backend:"tuya",id:d.dev_id||d.name,ip:d.ip||d.host,key:d.key||"",version:d.version||3.4,dp:1};
+  } else if(d.backend==="ha"){
+    nd={...base,backend:"ha",service:"",entity:""};
+  } else if(d.backend==="wiz"){
+    nd={...base,backend:"wiz",ip:d.ip||d.host};
+  } else if(d.backend==="chromecast"){
+    nd={...base,backend:"chromecast",ip:d.ip||d.host};
+  } else if(d.backend==="samsungtv"||d.backend==="samsung_tv"){
+    nd={...base,backend:"samsungtv",ip:d.ip||d.host};
+  } else if(d.backend==="lgtv"||d.backend==="lg_tv"){
+    nd={...base,backend:"lgtv",ip:d.ip||d.host};
+  } else {
+    nd={...base,backend:"http",url:"http://"+(d.location||d.host)+""};
+  }
+  if(d.capabilities) nd.capabilities=d.capabilities;
+  if(d.cap_note) nd.cap_note=d.cap_note;
+  cfg.devices[d.name||d.dev_id||d.host]=nd;
+  putCfg();
+  document.getElementById("findDlg").close();
+  toast("Added "+(d.name||d.host));
+}
+
+async function recheckCapabilities(name){
+  try{
+    const r=await fetch("/api/capabilities/"+encodeURIComponent(name),{method:"POST"});
+    const j=await r.json();
+    if(cfg.devices[name]){ cfg.devices[name].capabilities=j.capabilities; cfg.devices[name].cap_note=j.note; }
+    putCfg();
+    toast("Capabilities updated ("+(j.capabilities||[]).join(", ")+")");
+  }catch(e){ toast("Could not read capabilities"); }
+}
+
+// ---------- add gesture flow ----------
+function openAdd(){
+  closeAllModals();
+  addState={step:1,device:null,action:"power:toggle",gesture:"point",axis:"vertical",zone:null,drawStart:null};
+  renderAddStep().then(()=>document.getElementById("addDlg").showModal());
+}
+function closeAdd(){ document.getElementById("addDlg").close(); }
+async function renderAddStep(){
+  $("#step1").className="step-panel"+(addState.step===1?"":" hidden");
+  $("#step2").className="step-panel"+(addState.step===2?"":" hidden");
+  $("#step3").className="step-panel"+(addState.step===3?"":" hidden");
+  $("#backBtn").className=addState.step===1?"ghost hidden":"ghost";
+  $("#nextBtn").className="primary hidden"; $("#saveBtn").className="primary hidden";
+  if(addState.step===1){
+    $("#stepTitle").textContent="Choose a device"; $("#stepLead").textContent="Which device should this control?";
+    $("#nextBtn").className="primary hidden";
+    const list=$("#step1List"); list.innerHTML="";
+    const empty=$("#step1Empty");
+    const devs=cfg.devices||{};
+    let hasAny=false;
+    const addChoice=(name,src)=>{
+      hasAny=true;
+      const b=document.createElement("label"); b.className="choice"; b.style.display="block";
+      b.innerHTML=`<input type="radio" name="addDev" value="${escapeJs(name)}"><span>${escapeHtml(name)}</span>`;
+      b.onclick=()=>{ addState.device=name; addState.src=src; addState.action=src.action||"power:toggle"; $("#nextBtn").className="primary"; };
+      list.appendChild(b);
+    };
+    Object.entries(devs).forEach(([name,d])=>addChoice(name,d));
+    empty.className=hasAny?"hidden":"";
+    if(!hasAny) $("#nextBtn").className="primary hidden";
+  } else if(addState.step===2){
+    $("#stepTitle").textContent="What should it control?";
+    $("#stepLead").textContent="Pick the capability of "+escapeHtml(addState.device)+".";
+    $("#nextBtn").className="primary";
+    const grid=$("#actionChoices"); grid.innerHTML="";
+    const dev=(cfg.devices||{})[addState.device];
+    let caps=dev&&dev.capabilities?dev.capabilities.slice():["power"];
+    let note="";
+    (async ()=>{
+      try{
+        const r=await fetch("/api/capabilities/"+encodeURIComponent(addState.device));
+        const j=await r.json();
+        if(j.capabilities) caps=j.capabilities.slice();
+        if(j.note){ note=j.note; dev.cap_note=j.note; }
+        if(dev) dev.capabilities=caps;
+        renderChoices(caps);
+      }catch(e){ renderChoices(caps); }
+    })();
+    function renderChoices(caps){
+      grid.innerHTML="";
+      const addChoice=(value,html)=>{
+        const b=document.createElement("label"); b.className="choice";
+        b.innerHTML=`<input type="radio" name="action" value="${escapeJs(value)}"><span>${html}</span>`;
+        b.onclick=()=>{ addState.action=value; };
+        grid.appendChild(b);
+      };
+      for(const cap of caps){
+        const kind=capKind(cap);
+        if(kind==="continuous"){
+          addChoice(cap+":slide",`<b>${escapeHtml(capLabel(cap))}</b> — slide up/down`);
+        } else if(cap==="power"){
+          for(const sub of ["on","off","toggle"]){
+            addChoice(`power:${sub}`,`Power — ${sub.charAt(0).toUpperCase()+sub.slice(1)}`);
+          }
+        } else {
+          addChoice(cap+":"+cap,`<b>${escapeHtml(capLabel(cap))}</b>`);
+        }
+      }
+      if(note){
+        grid.parentElement.querySelectorAll(".actionNote").forEach(x=>x.remove());
+        const p=document.createElement("p"); p.className="small muted actionNote";
+        p.textContent=note; grid.parentElement.insertBefore(p,grid.nextSibling);
+      }
+      // select the current action if it is offered, otherwise the first choice
+      const radios=document.querySelectorAll('input[name="action"]');
+      let matched=false;
+      radios.forEach(r=>{ if(r.value===addState.action){r.checked=true; matched=true;} });
+      if(!matched&&radios.length){ radios[0].checked=true; addState.action=radios[0].value; }
+    }
+  } else {
+    $("#stepTitle").textContent="How do you trigger it?"; $("#stepLead").textContent="Draw the zone on the camera.";
+    $("#saveBtn").className="primary";
+    $("#saveBtn").textContent="Save gesture";
+    const kind=capKind((addState.action||"power:toggle").split(":")[0]);
+    document.querySelectorAll('input[name="gesture"]').forEach(i=>{
+      const continuousSlide=i.value==="slide_v"||i.value==="slide_h";
+      i.style.display=continuousSlide&&kind!=="continuous"?"none":"inline";
+      i.checked=(i.value==="point"&&addState.gesture==="point")
+           ||(i.value==="tap"&&addState.gesture==="tap")
+           ||(i.value==="slide_v"&&addState.gesture==="slide"&&addState.axis==="vertical")
+           ||(i.value==="slide_h"&&addState.gesture==="slide"&&addState.axis==="horizontal");
+    });
+    if(addState.gesture==="slide"&&kind!=="continuous"){
+      addState.gesture="point"; addState.axis="vertical";
+    }
+    $("#drawTarget").textContent=addState.device;
+    initDraw();
+  }
+}
+function addBack(){ if(addState.step>1){addState.step--; renderAddStep();} }
+function addNext(){
+  if(addState.step===1){ if(!addState.device)return; addState.step=2; renderAddStep(); }
+  else if(addState.step===2){
+    const i=document.querySelector('input[name="action"]:checked'); if(i)addState.action=i.value;
+    addState.step=3; renderAddStep();
+  }
+}
+function addSave(){
+  const i=document.querySelector('input[name="gesture"]:checked'); if(!i)return;
+  const g=i.value==="slide_v"||i.value==="slide_h"?"slide":i.value;
+  const axis=i.value==="slide_v"?"vertical":(i.value==="slide_h"?"horizontal":addState.axis);
+  if(g==="slide"&&capKind((addState.action||"power:toggle").split(":")[0])!=="continuous"){
+    toast("Slide needs a sliding capability (brightness, volume, color)"); return;
+  }
+  if(!addState.zone){ toast("Draw a zone first"); return; }
+  const nm=addState.device; const d=addState.src||cfg.devices[nm];
+  const nd={...(d||{}), gesture:g, zone:addState.zone};
+  if(g==="slide"){ nd.capability=addState.action.split(":")[0]; nd.axis=axis; nd.action=addState.action; }
+  else { nd.action=addState.action; }
+  if(d){ nd.backend=d.backend; if(d.backend==="ha"){nd.service=d.service;nd.entity=d.entity;} if(d.backend==="tuya"){nd.id=d.id;nd.ip=d.ip;nd.key=d.key;nd.version=d.version;nd.dp=d.dp;} if(d.backend==="tuya_cloud"){nd.id=d.id;nd.region=d.region;nd.code=d.code;} if(d.backend==="http"){nd.url=d.url;nd.method=d.method;nd.headers=d.headers;} if(d.backend==="log"){nd.message=d.message;} if(d.backend==="wiz"||d.backend==="chromecast"||d.backend==="samsungtv"||d.backend==="lgtv"){nd.ip=d.ip||d.host;} }
+  cfg.devices[nm]=nd;
+  putCfg(); closeAdd(); toast("Gesture saved");
+}
+// zone drawing for add dialog — canvas overlays the live camera frame
+function initDraw(){
+  const cv=$("#drawCv"); const img=$("#step3Img");
+  if(!img.complete){setTimeout(initDraw,50);return;}
+  const r=img.getBoundingClientRect();
+  cv.width=r.width; cv.height=r.height;
+  cv.style.width=r.width+"px"; cv.style.height=r.height+"px";
+  const ctx=cv.getContext("2d"); ctx.clearRect(0,0,cv.width,cv.height);
+  cv.style.cursor="crosshair";
+  let start=null;
+  cv.onmousedown=e=>{start=pos(e,r);};
+  cv.onmousemove=e=>{if(!start)return; const p=pos(e,r); const ctx=cv.getContext("2d"); ctx.clearRect(0,0,cv.width,cv.height); ctx.strokeStyle=varAc();ctx.lineWidth=2; ctx.strokeRect(start.x*r.width,start.y*r.height,(p.x-start.x)*r.width,(p.y-start.y)*r.height);};
+  cv.onmouseup=e=>{if(!start)return; const p=pos(e,r); const z=[Math.min(start.x,p.x),Math.min(start.y,p.y),Math.max(start.x,p.x),Math.max(start.y,p.y)]; if(z[2]-z[0]>.02&&z[3]-z[1]>.02){addState.zone=z.map(v=>+v.toFixed(4)); $("#saveBtn").className="primary";} start=null; cv.getContext("2d").clearRect(0,0,cv.width,cv.height);};
+}
+function pos(e,r){return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))];}
+
+// ---------- advanced editor ----------
+let advName=null;
+function openAdv(name){
+  closeAllModals();
+  advName=name; const d=cfg.devices[name];
+  $("#advName").textContent=name;
+  const f=$("#advFields"); f.innerHTML="";
+  const backends={ha:["service","entity"],tuya:["id","ip","key","version","dp"],tuya_cloud:["id","region","code"],http:["url","method"],slack:["url","text"],discord:["url","content"],telegram:["token","chat_id","text"],ntfy:["topic","title","message","priority"],pushover:["token","user","message","title"],log:["message"]};
+  const help={service:"Home Assistant service (e.g. light/toggle)",entity:"HA entity id (e.g. light.bed_lamp)",id:"Tuya device id",ip:"Tuya LAN IP address",key:"Tuya local key from cloud login",version:"Tuya protocol version",dp:"Tuya datapoint number",region:"Tuya cloud region",code:"Tuya cloud code",url:"Webhook URL",method:"HTTP method",text:"Message text",content:"Message content",token:"Bot token",chat_id:"Chat id",topic:"ntfy topic",title:"Notification title",message:"Message body",priority:"ntfy priority",user:"Pushover user key"};
+  const sel=document.createElement("select"); sel.style.width="100%"; sel.style.marginBottom="8px";
+  Object.keys(backends).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=k.charAt(0).toUpperCase()+k.slice(1);if(k===d.backend)o.selected=true;sel.appendChild(o);});
+  sel.onchange=()=>{d.backend=sel.value; renderFields();};
+  f.appendChild(sel);
+  const bar=document.createElement("div"); bar.className="adv"; bar.innerHTML=`<div class="bar" onclick="this.parentElement.classList.toggle('open')">Advanced × ${d.backend==="tucla"?"Tuya Cloud":d.backend}</div><div class="panel" id="advPanel"></div>`;
+  f.appendChild(bar);
+  renderFields();
+  document.getElementById("advDlg").showModal();
+}
+function renderFields(){
+  const d=cfg.devices[advName]; const panel=$("#advPanel"); panel.innerHTML="";
+  const backends={ha:["service","entity"],tuya:["id","ip","key","version","dp"],tuya_cloud:["id","region","code"],http:["url","method"],slack:["url","text"],discord:["url","content"],telegram:["token","chat_id","text"],ntfy:["topic","title","message","priority"],pushover:["token","user","message","title"],log:["message"]};
+  const help={service:"Home Assistant service (e.g. light/toggle)",entity:"HA entity id",id:"Tuya device id",ip:"Tuya LAN IP address",key:"Tuya local key from cloud login",version:"Tuya protocol version",dp:"Tuya datapoint number",region:"Tuya cloud region",code:"Tuya cloud code",url:"Webhook URL",method:"HTTP method",text:"Message text",content:"Message content",token:"Bot token",chat_id:"Chat id",topic:"ntfy topic",title:"Notification title",message:"Message body",priority:"ntfy priority",user:"Pushover user key"};
+  (backends[d.backend]||[]).forEach(k=>{
+    const row=document.createElement("div"); row.className="row";
+    const lab=document.createElement("label"); lab.textContent=k; const inp=document.createElement("input"); inp.value=d[k]||""; inp.oninput=()=>{d[k]=inp.value;};
+    const hlp=document.createElement("div"); hlp.className="help"; hlp.textContent=help[k]||"";
+    row.appendChild(lab); row.appendChild(inp); row.appendChild(hlp); panel.appendChild(row);
+  });
+}
+function advSave(){ const d=cfg.devices[advName]; if(d.gesture==="point"&&!d.zone){ toast("Point devices need a zone"); return;} putCfg(); document.getElementById("advDlg").close(); }
+
+// ---------- init ----------
+$("#findBtn").onclick=findDevices;
+$("#img").onload=()=>{ $("#cv").width=$("#img").clientWidth; $("#cv").height=$("#img").clientHeight; drawZones(); };
+window.addEventListener("resize",()=>{$("#cv").width=$("#img").clientWidth;$("#cv").height=$("#img").clientHeight;drawZones();});
+loadCfg(); setInterval(pollStatus,700);
+
+function escapeHtml(s){
+  var A=String.fromCharCode(38),L=String.fromCharCode(60),G=String.fromCharCode(62),Q=String.fromCharCode(34),S=String.fromCharCode(39);
+  return String(s).replace(/&/g,A+"amp;").replace(/</g,L+"lt;").replace(/>/g,G+"gt;").replace(/"/g,Q+"quot;").replace(/'/g,S+"#39;");
+}
+function escapeJs(s){return String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'");}
+function escapeCss(s){return String(s).replace(/[.#\[\]:]/g,c=>"\\"+c);}
+function toast(msg){
+  let t=document.getElementById("toastEl");
+  if(!t){t=document.createElement("div");t.id="toastEl";t.className="toast";document.body.appendChild(t);}
+  t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1500);
+}
+</script>
+</body>
+</html>

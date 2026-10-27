@@ -6,9 +6,14 @@ Control smart home devices by pointing at them. A webcam, OpenCV and MediaPipe t
 
 - Real-time hand tracking (21 landmarks, MediaPipe Hand Landmarker)
 - Aim-based control: point at a device to select it
-- Two gestures: **point + hold** and **point + tap (push)**
+- Two gestures: **point + hold** and **point + tap (push)**, plus **slide** (hold a pinch
+  or point, move the hand to steer brightness/volume/color in real time)
 - Draggable zone calibration, saved to `config.json` (`devices[].zone`)
 - Any device Home Assistant supports (lights, TV, fans, plugs)
+- Device capabilities (`capabilities` in config.json): power, brightness, color,
+  color_temp, volume, mute, play_pause, next/prev, source/app, channel — discovered
+  per backend and cached in config.json. Devices that can't be queried keep "power"
+  only, shown plainly in the UI.
 
 ## How it works
 
@@ -23,7 +28,12 @@ Webcam -> OpenCV frame -> MediaPipe landmarks -> pose check -> aim ray -> zone h
 5. **Gesture**:
    - `point`: aim held for 1 second.
    - `tap`: hand size grows by about 22% within 0.4 seconds (finger pushed toward the camera).
+   - `slide`: pinch or point held over a zone; hand position within the zone sets a
+     continuous value (brightness, volume or color hue) in real time. Commands are
+     smoothed (sent only on ~3% change or every 300 ms) so the device isn't flooded.
 6. **Action**: a REST call to Home Assistant (`/api/services/<domain>/<service>`) runs in a background thread.
+   The **Test** button in the web UI sends the command and confirms it by reading the
+   device state back — success is never reported unless the device confirmed it.
 7. **Safety**: 2.5 second cooldown per device, and the device must be un-aimed before it can fire again.
 
 ## Setup
@@ -98,7 +108,7 @@ Each device in `config.json` has a `gesture` (`point` or `tap`) and a `backend`.
 3. Add the device to `config.json`:
 
 ```json
-"bulb": {"gesture": "point", "backend": "tuya", "id": "...", "ip": "192.168.1.50", "key": "...", "version": 3.4, "dp": 20}
+"bulb": {"gesture": "point", "backend": "tuya", "id": "", "ip": "", "key": "", "version": 3.4, "dp": 20}
 ```
 
 4. Restart, press its number key, and drag its zone.

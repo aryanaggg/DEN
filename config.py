@@ -62,6 +62,9 @@ class Config:
             cfg["camera"].setdefault(k, v)
         for k, v in DEFAULT["ha"].items():
             cfg["ha"].setdefault(k, v)
+        for name, d in cfg.get("devices", {}).items():
+            if isinstance(d, dict):
+                d.setdefault("capabilities", ["power"])
 
     def _warn_placeholders(self, cfg):
         for name, d in cfg.get("devices", {}).items():

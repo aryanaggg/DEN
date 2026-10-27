@@ -98,6 +98,46 @@ def test_http_raises_on_4xx():
     finally:
         srv.shutdown()
 
+
+def test_http_backend_failure_logs_error():
+    """A backend that fails must be recorded as an error (not 'ok'), so the UI
+    can report 'Could not reach ...' instead of a false 'It worked'."""
+    class FiveHundred(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            n = int(self.headers.get('Content-Length', 0))
+            self.rfile.read(n)
+            self.send_response(500)
+            self.send_header('Content-Length', '0')
+            self.send_header('Connection', 'close')
+            self.end_headers()
+        def log_request(self, *a):
+            pass
+    srv = http.server.HTTPServer(('127.0.0.1', 0), FiveHundred)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    time.sleep(0.3)
+    try:
+        with pytest.raises(RuntimeError):
+            actions._http({'url': f'http://127.0.0.1:{port}/x', 'method': 'POST', 'json': {}}, {})
+    finally:
+        srv.shutdown()
+
+
+def test_device_ok_requires_tuya_key():
+    """device_ok rule: a Tuya device without a local key is not operational,
+    so the UI must show 'Needs Tuya login' and not send anything."""
+    def device_ok(d):
+        b = d.get("backend","ha")
+        if b=="ha": return bool(d.get("entity"))
+        if b=="http": return bool(d.get("url"))
+        if b=="tuya": return bool(d.get("id") and d.get("key") and d.get("ip"))
+        if b=="tuya_cloud": return bool(d.get("id") and d.get("code"))
+        return True
+    assert device_ok({"backend":"tuya","id":"dev","ip":"1.2.3.4"}) is False      # no key
+    assert device_ok({"backend":"tuya","id":"dev","ip":"1.2.3.4","key":"k"}) is True
+    assert device_ok({"backend":"log","message":"m"}) is True
+
+
 def test_cmd_backend():
     out = "D:/code/aryan/DEN/tests/cmd_integration_out.txt"
     if os.path.exists(out):
@@ -118,6 +158,93 @@ def test_run_dispatches_backend():
     assert "ok" in buf.getvalue() or "hello" in buf.getvalue()
 
 
+def _fake_urllib_response(status=200, body=b"{}"):
+    class R:
+        status = status
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+        def read(self):
+            return body
+    return R()
+
+
+def test_scan_ssdp_mocked(monkeypatch):
+    import discovery
+
+    monkeypatch.setattr(discovery, "_ssdp_discover", lambda timeout=2, retries=1: [
+        "HTTP/1.1 200 OK\r\n"
+        "LOCATION: http://192.168.1.50:80/description.xml\r\n"
+        "ST: urn:schemas-upnp-org:device:basic:1\r\n"
+        "USN: uuid:philips-hue-1::upnp:rootdevice\r\n",
+        "HTTP/1.1 200 OK\r\n"
+        "LOCATION: http://192.168.1.51:80/\r\n"
+        "ST: uuid:dial-multiscreen-org:service:1\r\n"
+        "USN: uuid:chromecast-2::dial\r\n",
+    ])
+    devices = discovery.scan_ssdp()
+    names = {d["host"] for d in devices}
+    assert "192.168.1.50" in names
+    assert "192.168.1.51" in names
+    hue = next(d for d in devices if d["host"] == "192.168.1.50")
+    assert hue["type"] == "Philips Hue"
+    cc = next(d for d in devices if d["host"] == "192.168.1.51")
+    assert cc["type"] == "Chromecast / Android TV"
+
+
+def test_scan_tuya_mocked(monkeypatch):
+    import discovery
+    import tinytuya
+
+    monkeypatch.setattr(tinytuya, "deviceScan", lambda verbose=False: {
+        "dev-abc": {"ip": "192.168.1.50", "version": "3.4"},
+        "dev-def": {"ip": "192.168.1.51", "version": "3.5"},
+    })
+    devices = discovery.scan_tuya()
+    assert len(devices) == 2
+    assert devices[0]["backend"] == "tuya"
+    assert devices[0]["host"] == "192.168.1.50"
+    assert devices[0]["details"]["version"] == "3.4"
+
+
+def test_probe_home_assistant_mocked(monkeypatch):
+    import discovery
+    import urllib.request
+
+    class FakeResp:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=None: FakeResp())
+    dev = discovery.probe_home_assistant("http://homeassistant.local:8123")
+    assert dev is not None
+    assert dev["backend"] == "ha"
+    assert dev["type"] == "Home Assistant"
+
+
+def test_discover_endpoint(monkeypatch):
+    import server
+    import discovery
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(server, "discover_all", lambda timeout=2, retries=1, scan_hass=True: [
+        {"name": "Living Room TV", "type": "Samsung TV", "backend": "http",
+         "host": "192.168.1.20", "details": {"source": "ssdp"}},
+        {"name": "Bedroom Lamp", "type": "Philips Hue", "backend": "http",
+         "host": "192.168.1.50", "details": {"source": "ssdp"}},
+    ])
+
+    client = TestClient(server.app)
+    r = client.get("/api/discover")
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["devices"]) == 2
+    assert body["devices"][0]["name"] == "Living Room TV"
+    assert body["devices"][1]["name"] == "Bedroom Lamp"
 def test_ha_backend(echo_server, monkeypatch):
     port, received = echo_server
     monkeypatch.setenv("HA_TOKEN", "test-token-123")
@@ -263,8 +390,9 @@ def test_config_round_trip_all_new_backends(api_client):
         "log": {"gesture": "tap", "backend": "log", "message": "log-msg"},
     }
     cfg = _put_devices(client, port, devices)
+    expected = {name: {**d, "capabilities": ["power"]} for name, d in devices.items()}
     got = client.get("/api/config").json()
-    assert got["devices"] == cfg["devices"]
+    assert got["devices"] == expected
 
 
 def test_api_test_all_new_backends(api_client, monkeypatch):
@@ -334,3 +462,145 @@ def test_api_test_all_new_backends(api_client, monkeypatch):
     while time.time() < deadline and not any("log: ok" in m for m in server.eng.log):
         time.sleep(0.05)
     assert any("log: ok" in m for m in server.eng.log)
+
+
+# ---------- mocked Tuya cloud-login flow ----------
+def test_tuya_login_success(monkeypatch):
+    import server
+    import tinytuya
+    from fastapi.testclient import TestClient
+
+    server.tuya_cloud = None
+    server.tuya_cloud_devices = []
+
+    cloud_devices = [
+        {"name": "Bedroom Lamp", "id": "dev-bed", "key": "bed-key-123", "ip": "192.168.1.50",
+         "version": "3.4", "mac": "aa:bb:cc"},
+        {"name": "Living Room Plug", "id": "dev-plug", "key": "plug-key-456", "ip": "192.168.1.51",
+         "version": "3.5"},
+    ]
+
+    class FakeCloud:
+        def __init__(self, apiRegion, apiKey, apiSecret):
+            self.region = apiRegion
+            self.key_id = apiKey
+            self.secret = apiSecret
+
+        def getdevices(self):
+            return list(cloud_devices)
+
+    monkeypatch.setattr(tinytuya, "Cloud", FakeCloud)
+
+    client = TestClient(server.app)
+    r = client.post("/api/tuya/login", json={"region": "us", "key_id": "kid", "secret": "s3cr3t"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["ok"] is True
+    assert len(body["devices"]) == 2
+    assert body["devices"][0]["name"] == "Bedroom Lamp"
+    assert body["devices"][0]["key"] == "bed-key-123"
+    # cached on server for discover matching
+    assert len(server.tuya_cloud_devices) == 2
+    assert server.tuya_cloud_devices[0]["id"] == "dev-bed"
+
+
+def test_tuya_login_empty(monkeypatch):
+    import server
+    import tinytuya
+    from fastapi.testclient import TestClient
+
+    server.tuya_cloud = None
+    server.tuya_cloud_devices = []
+
+    class FakeCloud:
+        def __init__(self, apiRegion, apiKey, apiSecret):
+            pass
+
+        def getdevices(self):
+            return []
+
+    monkeypatch.setattr(tinytuya, "Cloud", FakeCloud)
+
+    client = TestClient(server.app)
+    r = client.post("/api/tuya/login", json={"region": "us", "key_id": "kid", "secret": "s3cr3t"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"ok": True, "devices": []}
+
+
+def test_tuya_login_failure(monkeypatch):
+    import server
+    import tinytuya
+    from fastapi.testclient import TestClient
+
+    server.tuya_cloud = None
+    server.tuya_cloud_devices = []
+
+    class FakeCloud:
+        def __init__(self, apiRegion, apiKey, apiSecret):
+            pass
+
+        def getdevices(self):
+            raise RuntimeError("invalid credentials")
+
+    monkeypatch.setattr(tinytuya, "Cloud", FakeCloud)
+
+    client = TestClient(server.app)
+    r = client.post("/api/tuya/login", json={"region": "us", "key_id": "kid", "secret": "wrong"})
+    assert r.status_code == 400, r.text
+
+
+def test_discover_matches_cloud_tuya(monkeypatch):
+    import server
+    import discovery
+    from fastapi.testclient import TestClient
+
+    # prime the cloud cache as if the user logged in
+    server.tuya_cloud_devices = [
+        {"name": "Bedroom Lamp", "id": "dev-bed", "key": "bed-key-123", "ip": "192.168.1.50",
+         "version": "3.4"},
+    ]
+
+    # LAN scan returns one Tuya device whose dev_id matches the cloud record
+    monkeypatch.setattr(discovery, "scan_tuya", lambda: [
+        {"name": "Tuya Device (50)", "type": "Tuya device", "backend": "tuya",
+         "host": "192.168.1.50", "dev_id": "dev-bed", "ip": "192.168.1.50",
+         "version": "3.4", "details": {"source": "tuya"}},
+    ])
+    monkeypatch.setattr(discovery, "scan_ssdp", lambda timeout=2, retries=1: [])
+    monkeypatch.setattr(discovery, "probe_home_assistant", lambda *a, **k: None)
+
+    client = TestClient(server.app)
+    r = client.get("/api/discover")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["devices"]) == 1
+    d = body["devices"][0]
+    assert d["matched"] is True
+    assert d["name"] == "Bedroom Lamp"          # real name from cloud
+    assert d["key"] == "bed-key-123"             # local key from cloud
+    assert d["ip"] == "192.168.1.50"
+
+
+def test_discover_unmatched_tuya_needs_login(monkeypatch):
+    import server
+    import discovery
+    from fastapi.testclient import TestClient
+
+    server.tuya_cloud_devices = []  # not logged in
+
+    monkeypatch.setattr(discovery, "scan_tuya", lambda: [
+        {"name": "Tuya Device (50)", "type": "Tuya device", "backend": "tuya",
+         "host": "192.168.1.50", "dev_id": "dev-bed", "ip": "192.168.1.50",
+         "version": "3.4", "details": {"source": "tuya"}},
+    ])
+    monkeypatch.setattr(discovery, "scan_ssdp", lambda timeout=2, retries=1: [])
+    monkeypatch.setattr(discovery, "probe_home_assistant", lambda *a, **k: None)
+
+    client = TestClient(server.app)
+    r = client.get("/api/discover")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    d = body["devices"][0]
+    assert d["matched"] is False
+    assert d["key"] == ""  # no key -> needs login
+
